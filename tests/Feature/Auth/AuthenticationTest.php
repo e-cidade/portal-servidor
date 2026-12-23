@@ -2,53 +2,55 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\UsaBancoLegado;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
-    use RefreshDatabase;
+    use UsaBancoLegado;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->criarBancoLegado();
+    }
 
     public function test_login_screen_can_be_rendered()
     {
-        $response = $this->get('/login');
-
-        $response->assertStatus(200);
+        $this->get('/login')->assertOk();
     }
 
     public function test_users_can_authenticate_using_the_login_screen()
     {
-        $user = User::factory()->create();
+        $user = $this->criarServidor('11111111111');
 
-        $response = $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
+        $this->post('/login', ['login' => '11111111111', 'password' => 'password'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('dashboard', absolute: false));
 
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_users_can_not_authenticate_with_invalid_password()
     {
-        $user = User::factory()->create();
+        $this->criarServidor('11111111111');
 
-        $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
+        $this->post('/login', ['login' => '11111111111', 'password' => 'wrong-password'])->assertSessionHasErrors('password');
+
+        $this->assertGuest();
+    }
+
+    public function test_users_without_an_employee_record_can_not_authenticate()
+    {
+        $this->post('/login', ['login' => '22222222222', 'password' => 'password'])->assertSessionHasErrors('login');
 
         $this->assertGuest();
     }
 
     public function test_users_can_logout()
     {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->post('/logout');
+        $this->actingAs($this->criarServidor('11111111111'))->post('/logout')->assertRedirect('/');
 
         $this->assertGuest();
-        $response->assertRedirect('/');
     }
 }

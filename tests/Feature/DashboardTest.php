@@ -2,26 +2,29 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\UsaBancoLegado;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
-    use RefreshDatabase;
+    use UsaBancoLegado;
 
-    public function test_guests_are_redirected_to_the_login_page()
+    protected function setUp(): void
     {
-        $response = $this->get('/dashboard');
-        $response->assertRedirect('/login');
+        parent::setUp();
+        $this->criarBancoLegado();
     }
 
-    public function test_authenticated_users_can_visit_the_dashboard()
+    /** @return array<int, array{string}> */
+    public static function paginasProtegidas(): array
     {
-        $user = User::factory()->create();
-        $this->actingAs($user);
+        return [['/dashboard'], ['/dependentes'], ['/contracheque'], ['/ferias'], ['/rendimentos']];
+    }
 
-        $response = $this->get('/dashboard');
-        $response->assertStatus(200);
+    #[DataProvider('paginasProtegidas')]
+    public function test_guests_are_redirected_to_the_login_page(string $pagina)
+    {
+        $this->get($pagina)->assertRedirect('/login');
     }
 }

@@ -54,8 +54,12 @@ mkdir -p public/build public/img public/anexos
 chown -R www-data:www-data storage bootstrap/cache public/build public/img storage/app/public/anexos
 chmod -R 775 storage bootstrap/cache public/build public/img public/anexos storage/app/public/anexos
 
-git config --global --add safe.directory /var/www/html
-git config core.fileMode false
+# Em um submódulo, o .git é um arquivo que aponta para fora do volume. Sem o
+# repositório dentro do contêiner, o git falha e não há o que configurar.
+git -C / config --global --add safe.directory /var/www/html
+if git rev-parse --git-dir > /dev/null 2>&1; then
+    git config core.fileMode false
+fi
 
 php artisan key:generate
 php artisan storage:link
