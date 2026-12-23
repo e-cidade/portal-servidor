@@ -9,12 +9,9 @@
   </div>
 </template>
 
-<script setup>
-defineProps({
-  label: {
-    required: true
-  },
-  value: {
-  }
-})
+<script setup lang="ts">
+defineProps<{
+  label: string;
+  value?: string | number | null;
+}>();
 </script>
