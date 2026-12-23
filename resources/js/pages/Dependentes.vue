@@ -7,9 +7,6 @@ import { formatDate } from '../lib/utils';
 import Info from '@/components/Info.vue';
 
 interface Dependente {
-    default: () => ({})
-        type: Object,
-        required: true,
         rh31_codigo: number,
         rh31_nome: string,
         rh31_dtnasc: Date,

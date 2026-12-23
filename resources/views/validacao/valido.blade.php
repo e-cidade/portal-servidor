@@ -28,6 +28,7 @@
         </div>
         <h1 class="text-2xl font-bold text-green-700">Documento Autenticado</h1>
         <p class="mt-3 text-gray-700">Este contracheque é válido e foi autenticado no sistema.</p>
+        @if ($exibirTotais)
         <h3 class="text-2xl font-bold text-green-700">Resumo</h3>
         <div>
             <table style="width: 100%; border-collapse: collapse;">
@@ -60,6 +61,9 @@
                 </tbody>
             </table>
         </div>
+        @else
+        <p class="mt-3 text-gray-700">Este documento tem um código antigo, por isso os valores não são exibidos. Para conferir os valores, peça ao servidor que emita o contracheque novamente.</p>
+        @endif
 
 
         <div class="mt-6 text-left text-sm text-gray-600 border-t pt-4 space-y-1">

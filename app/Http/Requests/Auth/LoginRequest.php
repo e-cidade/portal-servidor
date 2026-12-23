@@ -13,6 +13,10 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    private const TENTATIVAS_POR_LOGIN = 10;
+
+    private const BLOQUEIO_POR_LOGIN = 900;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -51,7 +55,7 @@ class LoginRequest extends FormRequest
         $userLogin = User::getUserByCpf($this->login);
 
         if (!$userLogin) {
-            RateLimiter::hit($this->throttleKey());
+            $this->registrarFalha();
             throw ValidationException::withMessages([
                 'login' => 'Usuário não encontrado ou não tem vínculo com RH . Verifique seu login e tente novamente.',
             ]);
@@ -63,7 +67,7 @@ class LoginRequest extends FormRequest
 
         if ($senhaHash !== $userLogin->senha || !$userLogin) {
 
-            RateLimiter::hit($this->throttleKey());
+            $this->registrarFalha();
             throw ValidationException::withMessages([
                 'password' => 'Login ou Senha incorretos ou Login não tem vinculo com RH . Verifique e tente novamente. ',
             ]);
@@ -71,6 +75,7 @@ class LoginRequest extends FormRequest
 
         Auth::login($user, $this->boolean('remember'));
         RateLimiter::clear($this->throttleKey());
+        RateLimiter::clear($this->loginThrottleKey());
     }
 
     /**
@@ -80,13 +85,19 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $ipBloqueado = RateLimiter::tooManyAttempts($this->throttleKey(), 5);
+        $loginBloqueado = RateLimiter::tooManyAttempts($this->loginThrottleKey(), self::TENTATIVAS_POR_LOGIN);
+
+        if (! $ipBloqueado && ! $loginBloqueado) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        $seconds = max(
+            $ipBloqueado ? RateLimiter::availableIn($this->throttleKey()) : 0,
+            $loginBloqueado ? RateLimiter::availableIn($this->loginThrottleKey()) : 0,
+        );
 
         throw ValidationException::withMessages([
             'login' => trans('auth.throttle', [
@@ -97,11 +108,28 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Get the rate limiting throttle key for the request.
+     * Conta a falha para o IP e para o login informado.
+     */
+    private function registrarFalha(): void
+    {
+        RateLimiter::hit($this->throttleKey());
+        RateLimiter::hit($this->loginThrottleKey(), self::BLOQUEIO_POR_LOGIN);
+    }
+
+    /**
+     * Limite por IP, qualquer que seja o login informado.
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return 'login-ip|'.$this->ip();
+    }
+
+    /**
+     * Limite por login, qualquer que seja o IP de origem.
+     */
+    public function loginThrottleKey(): string
+    {
+        return 'login-usuario|'.sha1(Str::lower(trim((string) $this->input('login'))));
     }
 
     /**

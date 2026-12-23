@@ -27,4 +27,21 @@ class RhemiteContracheque extends Model
         'rh85_ip',
         'rh85_externo'
     ];
+
+    /**
+     * Código aleatório de 20 caracteres, o tamanho da coluna. Começa com letra
+     * para se distinguir dos códigos antigos, que só têm números.
+     */
+    public static function novoCodigoAutenticacao(): string
+    {
+        return 'p'.substr(bin2hex(random_bytes(10)), 0, 19);
+    }
+
+    /**
+     * Os códigos antigos são formados por matrícula, competência e sequencial.
+     */
+    public function temCodigoPrevisivel(): bool
+    {
+        return ctype_digit(trim((string) $this->rh85_codautent));
+    }
 }

@@ -10,9 +10,6 @@ import Info from '@/components/Info.vue';
 defineProps<{
     instituicao: Instituicao;
     dados_servidor: {
-        default: () => ({})
-        type: Object,
-        required: true,
         rh01_regist: BigInteger,
         z01_cgccpf: string,
         z01_ident: string,

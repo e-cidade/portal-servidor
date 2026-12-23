@@ -33,17 +33,8 @@ class ContrachequeService
             $contracheque->rh85_ip          = request()->ip();
             $contracheque->rh85_externo     = false;
 
-            // Salva para gerar rh85_sequencial automaticamente pela sequence
-            $contracheque->save();
+            $contracheque->rh85_codautent   = RhemiteContracheque::novoCodigoAutenticacao();
 
-            // 3. Monta o código de autenticação (roda de autenticidade)
-            $contracheque->rh85_codautent =
-                str_pad($regist, 7, '0', STR_PAD_LEFT)   // registro
-                . str_pad($mes, 2, '0', STR_PAD_LEFT)      // mês
-                . $ano                                    // ano
-                . str_pad($contracheque->rh85_sequencial, 6, '0', STR_PAD_LEFT);
-
-            // Atualiza com o código de autenticidade
             $contracheque->save();
 
             return $contracheque;

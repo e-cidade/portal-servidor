@@ -10,6 +10,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use App\Repositories\RhPessoalRepository;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Mpdf\Mpdf;
 
@@ -47,9 +48,7 @@ class ContraChequeController extends Controller
 
     public function consulta(Request $request): Response
     {
-
-        $numCgm = Auth::user()->usuacgm->cgmlogin;
-        $matriculas = $this->rhPessoalRepository->getMatriculasAtivas($numCgm, CODIGOINSTITUICAO);
+        $matriculas = $this->autorizarContracheque($request);
         $rubricas = $this->rhPessoalRepository->getRubricas($request->tipo_folha, $request->ano, $request->mes, $request->registro);
         $tiposFolha = $this->rhPessoalRepository->getTipoFolha($request->registro, $request->ano, $request->mes);
         $totais     = $rubricas['resumo'] ?? (object) [
@@ -77,9 +76,7 @@ class ContraChequeController extends Controller
 
     public function tipoFolha(Request $request): Response
     {
-
-        $numCgm = Auth::user()->usuacgm->cgmlogin;
-        $matriculas = $this->rhPessoalRepository->getMatriculasAtivas($numCgm, CODIGOINSTITUICAO);
+        $matriculas = $this->autorizarContracheque($request);
         $tiposFolha = $this->rhPessoalRepository->getTipoFolha($request->registro, $request->ano, $request->mes);
         return Inertia::render('Contracheque', [
             'matriculas' => $matriculas,
@@ -89,6 +86,7 @@ class ContraChequeController extends Controller
 
     public function gerarPDFContraCheque(Request $request)
     {
+        $this->autorizarContracheque($request);
 
         $contracheque = $this->service->gerarContracheque($request->registro, $request->ano, $request->mes, $request->tipo_folha);
 
@@ -178,11 +176,37 @@ class ContraChequeController extends Controller
 
     }
 
+    /**
+     * Garante que a matrícula e a competência pedidas são do servidor logado
+     * e devolve as matrículas dele.
+     */
+    private function autorizarContracheque(Request $request): Collection
+    {
+        $numCgm = Auth::user()->usuacgm->cgmlogin;
+        $matriculas = $this->rhPessoalRepository->getMatriculasAtivas($numCgm, CODIGOINSTITUICAO);
+
+        $registro = filter_var($request->input('registro'), FILTER_VALIDATE_INT);
+        $ano = filter_var($request->input('ano'), FILTER_VALIDATE_INT);
+        $mes = filter_var($request->input('mes'), FILTER_VALIDATE_INT);
+
+        $permitido = $registro !== false && $ano !== false && $mes !== false
+            && $matriculas->contains(fn ($matricula) => (int) $matricula->regist === $registro
+                && (int) $matricula->anousu === $ano
+                && (int) $matricula->mesusu === $mes);
+
+        abort_unless($permitido, 403);
+
+        return $matriculas;
+    }
+
     public function validar($token)
     {
         $contracheque = RhemiteContracheque::where('rh85_codautent', $token)->first();
 
-        if($contracheque){
+        // Códigos antigos são previsíveis: confirmam o documento, mas não mostram valores.
+        $exibirTotais = $contracheque && ! $contracheque->temCodigoPrevisivel();
+
+        if ($exibirTotais) {
             $dados = $this->rhPessoalRepository->getRubricas($contracheque->rh85_sigla, $contracheque->rh85_anousu, $contracheque->rh85_mesusu, $contracheque->rh85_regist) ?? collect();
         }
 
@@ -204,6 +228,7 @@ class ContraChequeController extends Controller
             'contracheque' => $contracheque,
             'instituicao' => $instituicao,
             'totais' => $totais,
+            'exibirTotais' => $exibirTotais,
         ]);
     }
 
