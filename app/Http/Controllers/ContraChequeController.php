@@ -203,7 +203,10 @@ class ContraChequeController extends Controller
     {
         $contracheque = RhemiteContracheque::where('rh85_codautent', $token)->first();
 
-        if($contracheque){
+        // Códigos antigos são previsíveis: confirmam o documento, mas não mostram valores.
+        $exibirTotais = $contracheque && ! $contracheque->temCodigoPrevisivel();
+
+        if ($exibirTotais) {
             $dados = $this->rhPessoalRepository->getRubricas($contracheque->rh85_sigla, $contracheque->rh85_anousu, $contracheque->rh85_mesusu, $contracheque->rh85_regist) ?? collect();
         }
 
@@ -225,6 +228,7 @@ class ContraChequeController extends Controller
             'contracheque' => $contracheque,
             'instituicao' => $instituicao,
             'totais' => $totais,
+            'exibirTotais' => $exibirTotais,
         ]);
     }
 
