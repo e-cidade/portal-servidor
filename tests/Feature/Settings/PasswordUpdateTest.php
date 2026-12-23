@@ -2,50 +2,64 @@
 
 namespace Tests\Feature\Settings;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\UsaBancoLegado;
 use Tests\TestCase;
 
 class PasswordUpdateTest extends TestCase
 {
-    use RefreshDatabase;
+    use UsaBancoLegado;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->criarBancoLegado();
+    }
 
     public function test_password_can_be_updated()
     {
-        $user = User::factory()->create();
+        $user = $this->criarServidor('11111111111');
 
-        $response = $this
-            ->actingAs($user)
+        $this->actingAs($user)
             ->from('/settings/password')
             ->put('/settings/password', [
                 'current_password' => 'password',
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
-            ]);
-
-        $response
+            ])
             ->assertSessionHasNoErrors()
             ->assertRedirect('/settings/password');
 
-        $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+        $this->assertSame(sha1(md5('new-password')), $user->refresh()->senha);
     }
 
-    public function test_correct_password_must_be_provided_to_update_password()
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function dadosRecusados(): array
     {
-        $user = User::factory()->create();
+        $dados = ['current_password' => 'password', 'password' => 'new-password', 'password_confirmation' => 'new-password'];
 
-        $response = $this
-            ->actingAs($user)
+        return [
+            'senha atual errada' => [['current_password' => 'wrong-password'] + $dados, 'current_password'],
+            'senha atual ausente' => [array_diff_key($dados, ['current_password' => '']), 'current_password'],
+            'senha atual em lista' => [['current_password' => ['password']] + $dados, 'current_password'],
+            'confirmação diferente' => [['password_confirmation' => 'other-password'] + $dados, 'password'],
+            'nova senha curta' => [['password' => 'curta', 'password_confirmation' => 'curta'] + $dados, 'password'],
+            'nova senha ausente' => [['current_password' => 'password'], 'password'],
+        ];
+    }
+
+    /** @param array<string, mixed> $dados */
+    #[DataProvider('dadosRecusados')]
+    public function test_invalid_data_does_not_change_the_password(array $dados, string $campo)
+    {
+        $user = $this->criarServidor('11111111111');
+
+        $this->actingAs($user)
             ->from('/settings/password')
-            ->put('/settings/password', [
-                'current_password' => 'wrong-password',
-                'password' => 'new-password',
-                'password_confirmation' => 'new-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('current_password')
+            ->put('/settings/password', $dados)
+            ->assertSessionHasErrors($campo)
             ->assertRedirect('/settings/password');
+
+        $this->assertSame(sha1(md5('password')), $user->refresh()->senha);
     }
 }

@@ -2,17 +2,21 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\UsaBancoLegado;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    use RefreshDatabase;
+    use UsaBancoLegado;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->criarBancoLegado();
+    }
 
     public function test_returns_a_successful_response()
     {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
+        $this->get('/')->assertOk();
     }
 }
