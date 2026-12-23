@@ -53,9 +53,6 @@ const breadcrumbs: BreadcrumbItem[] = [
 // Estado para controlar aba ativa
 const activeTab = ref<'gozadas' | 'agozar'>('gozadas');
 
-function changePage(page: number) {
-    router.get(route('atendimentos.index'), { page });
-}
 </script>
 
 
